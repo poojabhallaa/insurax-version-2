@@ -39,11 +39,7 @@ Sign in at `/admin` with an email and password. Tabs: **Quotes**, **Policies**
 add people, set their passwords and remove them. Sessions last 12 hours; changing a
 password or removing someone signs them out everywhere.
 
-Master account forgotten its password? Set a new one from this folder:
 
-```bash
-npm run admin -- --remote --email poojabhalla122@gmail.com --master
-```
 
 ## Live site (Vercel)
 
