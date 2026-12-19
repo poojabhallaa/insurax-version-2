@@ -1,13 +1,13 @@
 # Policy documents (Google Drive)
 
-Policy PDFs live in Google Drive, in the account **sandeepvaidwork@gmail.com**.
+Policy PDFs live in Google Drive, in the Google account that owns the policies (the **policy owner account**).
 The website searches them and shows them, but does not store them anywhere else.
 
 - **Folder:** `Policies` in My Drive, with optional subfolders such as `HR`, `Finance`, `IT`.
   The subfolder name becomes the policy's category.
-  Link: https://drive.google.com/drive/folders/1usNWwziI3JfGw4bj8ZwNPLzHxphqVFjc
+  Open it from Google Drive in the policy owner account. Its ID is `FOLDER_ID` in both `Code.gs` files.
 - **Index:** the Google Sheet `Policy Index`, tab `Index`. Problems are listed on the tab `Errors`.
-  Link: https://docs.google.com/spreadsheets/d/1g0_NIGSIU-CYUM7-_vYUVpQ11Aa6AbEmXbxTEPV84Kc/edit
+  Open it from Google Drive in the policy owner account.
 - **Sharing:** every policy PDF is viewable by anyone with its link, so the website can show it.
   Don't put anything in the folder that shouldn't be public.
 
@@ -15,20 +15,19 @@ The website searches them and shows them, but does not store them anywhere else.
 
 ## One-time setup
 
-> **Status: done (2026-12-19).** Both scripts are installed, the daily sync is on, and the search API
-> is deployed at `https://script.google.com/macros/s/AKfycbySJ91DIvpH51LCxrzlo4yfQDnX0H_w5zJzzcz1h_yXhHABIpbERcCgSECYq8G7v5Fm/exec`.
-> The live site has both secrets. Skip to **Adding a new policy**. Keep these steps for rebuilding the setup in another account.
+> If the scripts are already installed and the website has `POLICY_API_URL` and `POLICY_API_KEY`,
+> skip to **Adding a new policy**. Keep these steps for rebuilding the setup in another account.
 
 The folder and the sheet already exist. Do the parts below **in order**. The terminal commands
 are run from the project folder (`Insurax version 2`).
 
-### Before you start: use a window with only Sandeep's account
+### Before you start: use a window with only the policy owner account
 
 Google's script editor fails with *"Sorry, unable to open the file at present"* when several
-Google accounts are signed in and Sandeep's isn't the first. To avoid it:
+Google accounts are signed in and the policy owner account isn't the first. To avoid it:
 
 1. In Chrome, press **⌘ + Shift + N** to open an **Incognito window**.
-2. Go to https://accounts.google.com and sign in as **sandeepvaidwork@gmail.com**.
+2. Go to https://accounts.google.com and sign in with the **policy owner account**.
 3. Do all of Parts 1 to 3 in this window.
 
 ### Part 1: the sync script inside the sheet (about 5 minutes)
@@ -36,7 +35,7 @@ Google accounts are signed in and Sandeep's isn't the first. To avoid it:
 1. **Copy the sync code.** It's the file `apps-script/policy-index-sync/Code.gs` in this project.
    In VS Code, open that file, click inside it, then press **⌘ + A** and **⌘ + C**.
    (Or, in a terminal opened in the project folder, run `pbcopy < "apps-script/policy-index-sync/Code.gs"`.)
-2. **Open the sheet** from the Index link at the top of this page.
+2. **Open the `Policy Index` sheet** in Google Drive.
 3. In the menu bar, click **Extensions → Apps Script**. The script editor opens in a new tab.
 4. At the top left, click **Untitled project**, type `Policy Index Sync` and click **Rename**.
 5. In the editor (file `Code.gs`), select everything (**⌘ + A**), press **Delete**, then paste (**⌘ + V**).
@@ -44,7 +43,7 @@ Google accounts are signed in and Sandeep's isn't the first. To avoid it:
 7. **Run the first sync:**
    1. In the toolbar, open the function dropdown (just right of **Debug**) and choose **syncIndex**.
    2. Click **Run**.
-   3. Google asks for permission. Click **Review permissions** and choose **sandeepvaidwork@gmail.com**.
+   3. Google asks for permission. Click **Review permissions** and choose the policy owner account.
    4. You'll see "Google hasn't verified this app". That's expected, since it's your own script.
       Click **Advanced**, then **Go to Policy Index Sync (unsafe)**.
    5. Click **Select all** (or tick each box), then **Continue** / **Allow**.
@@ -59,7 +58,7 @@ Google accounts are signed in and Sandeep's isn't the first. To avoid it:
 
 ### Part 2: add policies and sync (about 3 minutes)
 
-1. Open the **Policies** folder from the Folder link at the top of this page.
+1. Open the **Policies** folder in Google Drive.
 2. Optional: make category subfolders inside it (**New → New folder**), for example `HR`, `Finance`, `IT`.
 3. **Upload the sample policy:**
    1. Open the `HR` folder, or stay in `Policies`.
@@ -100,7 +99,7 @@ Google accounts are signed in and Sandeep's isn't the first. To avoid it:
    1. Click the blue **Deploy** button (top right), then **New deployment**.
    2. Next to "Select type", click the **gear icon** and choose **Web app**.
    3. Description: `v1`.
-   4. Execute as: **Me (sandeepvaidwork@gmail.com)**.
+   4. Execute as: **Me** (the policy owner account).
    5. Who has access: **Anyone**.
    6. Click **Deploy**. If asked, click **Authorize access** and approve again.
    7. Copy the **Web app URL**. It looks like `https://script.google.com/macros/s/AKfy…/exec`.
@@ -144,7 +143,7 @@ You can close the Incognito window now.
 
 | What you see | What to do |
 | --- | --- |
-| "Sorry, unable to open the file at present" | Use an Incognito window with only Sandeep's account (see *Before you start*). |
+| "Sorry, unable to open the file at present" | Use an Incognito window with only the policy owner account (see *Before you start*). |
 | No **Policies** menu in the sheet | Reload the sheet. Still missing? Check Part 1 was saved in the sheet's own script (Extensions → Apps Script). |
 | A PDF is missing from the website | Look at the sheet's `Errors` tab. Usually the name is wrong: rename the file, then **Sync now**. |
 | curl prints `{"error":"unauthorized"}` with the real key | Make sure `API_KEY` in the API's Script Properties matches `POLICY_API_KEY` in `.env.local`. Redo Part 3, step 4. |

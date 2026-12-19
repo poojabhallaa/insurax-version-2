@@ -56,7 +56,7 @@ on Cloudflare; Cloudflare only keeps the data.
    - `D1_DATABASE_ID`, `KV_NAMESPACE_ID`: already filled in `.env.example`.
 3. Deploy. To use your own domain: Vercel > Project > Settings > Domains.
 
-Data stores (Cloudflare account of poojabhalla122@gmail.com): D1 database `insurax-db` and
+Data stores (in the site owner's Cloudflare account): D1 database `insurax-db` and
 KV namespace `insurax-files` (IDs in `wrangler.jsonc`). When there is a new file in
 `migrations/`, update the live database before deploying:
 
