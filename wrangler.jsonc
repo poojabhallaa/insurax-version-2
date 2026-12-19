@@ -1,0 +1,18 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  // The website runs on Vercel, not Cloudflare. This file only names the Cloudflare data
+  // stores, for the wrangler commands in package.json and the local copy used by `npm run dev`.
+  "name": "insurax-data",
+  "compatibility_date": "2026-12-01",
+  // Quote requests, admins and sign-in attempt counts
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "insurax-db",
+      "database_id": "11ec12b6-c4e4-4b71-a189-5a809b84bb6b",
+      "migrations_dir": "migrations"
+    }
+  ],
+  // Files uploaded with quotes (Workers KV, private)
+  "kv_namespaces": [{ "binding": "FILES", "id": "d5211aa03cf34ff38ad1112f339771e2" }]
+}

@@ -1,0 +1,142 @@
+/**
+ * Policy Search API: a standalone Apps Script project (script.google.com > New project)
+ * owned by the same account as the "Policies" folder and the "Policy Index" sheet.
+ * Deployed as a web app: Execute as "Me", Who has access "Anyone".
+ *
+ *   GET <web app URL>?q=<text>&category=<optional>&key=<secret>
+ *
+ * Returns JSON: [{policy_no, title, category, effective_date, file_id, view_url, preview_url}]
+ * or {"error": "..."}. Apps Script cannot set HTTP status codes, so errors are an object.
+ *
+ * The key is kept in Project Settings > Script Properties as API_KEY, never in this code.
+ * The website calls this from its server, so the key never reaches a browser.
+ */
+
+// Not secrets. FOLDER_ID: the "Policies" folder, from its address .../folders/<FOLDER_ID>.
+// SHEET_ID: the "Policy Index" sheet, from its address .../spreadsheets/d/<SHEET_ID>/edit.
+const FOLDER_ID = '1usNWwziI3JfGw4bj8ZwNPLzHxphqVFjc';
+const SHEET_ID = '1g0_NIGSIU-CYUM7-_vYUVpQ11Aa6AbEmXbxTEPV84Kc';
+
+const INDEX_TAB = 'Index';
+const MAX_RESULTS = 200;
+
+function doGet(e) {
+  const p = (e && e.parameter) || {};
+  const expected = PropertiesService.getScriptProperties().getProperty('API_KEY');
+  if (!expected || expected.length < 32 || !sameText_(String(p.key || ''), expected)) {
+    return json_({ error: 'unauthorized' });
+  }
+
+  const q = String(p.q || '').trim().slice(0, 100);
+  const category = String(p.category || '').trim().toLowerCase();
+  try {
+    const index = readIndex_();
+    const inCategory = function (row) { return !category || row.category.toLowerCase() === category; };
+
+    // 1. The index: policy number or title contains q (ignoring case; "pol 0042" style
+    //    differences in spaces and dashes are ignored for the policy number too).
+    const ql = q.toLowerCase();
+    const qc = compact_(q);
+    let results = index.filter(function (row) {
+      if (!inCategory(row)) return false;
+      if (!q) return true;
+      return row.policy_no.toLowerCase().indexOf(ql) >= 0
+        || row.title.toLowerCase().indexOf(ql) >= 0
+        || (qc.length > 0 && compact_(row.policy_no).indexOf(qc) >= 0);
+    });
+
+    // 2. Nothing found: search the text inside the PDFs with Drive search.
+    if (!results.length && q) results = searchDrive_(q, index).filter(inCategory);
+
+    return json_(results.slice(0, MAX_RESULTS).map(withUrls_));
+  } catch (err) {
+    console.error(err);
+    return json_({ error: 'search failed' });
+  }
+}
+
+/** Rows of the Index tab as objects. */
+function readIndex_() {
+  const sheet = SpreadsheetApp.openById(SHEET_ID).getSheetByName(INDEX_TAB);
+  if (!sheet) return [];
+  const values = sheet.getDataRange().getValues();
+  const tz = Session.getScriptTimeZone();
+  const rows = [];
+  for (let r = 1; r < values.length; r++) {
+    const v = values[r];
+    if (!v[6]) continue;
+    rows.push({
+      policy_no: String(v[0]),
+      title: String(v[1]),
+      category: String(v[2] || ''),
+      effective_date: v[4] instanceof Date ? Utilities.formatDate(v[4], tz, 'yyyy-MM-dd') : String(v[4] || ''),
+      file_id: String(v[6]),
+    });
+  }
+  return rows;
+}
+
+/** Full-text search in the Policies folder and all its subfolders. */
+function searchDrive_(q, index) {
+  // Drive query strings are single quoted: escape backslashes first, then quotes.
+  const safe = q.replace(/\\/g, '\\\\').replace(/'/g, "\\'");
+  const parents = folderIds_().map(function (id) { return "'" + id + "' in parents"; }).join(' or ');
+  const query = "fullText contains '" + safe + "' and mimeType = 'application/pdf' and trashed = false and (" + parents + ')';
+
+  const byId = {};
+  index.forEach(function (row) { byId[row.file_id] = row; });
+  const found = [];
+  const files = DriveApp.searchFiles(query);
+  while (files.hasNext() && found.length < 50) {
+    const f = files.next();
+    // Files in the index use its details; any others (named wrongly) show their file name.
+    found.push(byId[f.getId()] || {
+      policy_no: '', title: f.getName().replace(/\.pdf$/i, ''), category: '', effective_date: '', file_id: f.getId(),
+    });
+  }
+  return found;
+}
+
+/** The Policies folder and every folder below it, cached for 10 minutes. */
+function folderIds_() {
+  const cache = CacheService.getScriptCache();
+  const cached = cache.get('folderIds');
+  if (cached) return JSON.parse(cached);
+  const ids = [];
+  const walk = function (folder) {
+    ids.push(folder.getId());
+    const subs = folder.getFolders();
+    while (subs.hasNext()) {
+      const sub = subs.next();
+      if (!sub.isTrashed()) walk(sub);
+    }
+  };
+  walk(DriveApp.getFolderById(FOLDER_ID));
+  cache.put('folderIds', JSON.stringify(ids), 600);
+  return ids;
+}
+
+function withUrls_(row) {
+  return {
+    policy_no: row.policy_no,
+    title: row.title,
+    category: row.category,
+    effective_date: row.effective_date,
+    file_id: row.file_id,
+    view_url: 'https://drive.google.com/file/d/' + row.file_id + '/view',
+    preview_url: 'https://drive.google.com/file/d/' + row.file_id + '/preview',
+  };
+}
+
+const compact_ = function (text) { return String(text).toLowerCase().replace(/[^a-z0-9]/g, ''); };
+
+/** Compares every character, so the time taken does not reveal how much of the key matched. */
+function sameText_(a, b) {
+  let diff = a.length ^ b.length;
+  for (let i = 0; i < b.length; i++) diff |= (a.charCodeAt(i) || 0) ^ b.charCodeAt(i);
+  return diff === 0;
+}
+
+function json_(data) {
+  return ContentService.createTextOutput(JSON.stringify(data)).setMimeType(ContentService.MimeType.JSON);
+}
