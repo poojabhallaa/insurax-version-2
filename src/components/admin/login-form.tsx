@@ -3,6 +3,7 @@
 import { useActionState } from "react";
 import { login } from "@/app/admin/actions";
 import { Logo } from "../ui";
+import { PasswordInput } from "./password-input";
 
 export function LoginForm() {
   const [result, action, pending] = useActionState(login, null);
@@ -14,7 +15,7 @@ export function LoginForm() {
         <label htmlFor="email" className="mt-6 block text-base font-medium">Email</label>
         <input key={result?.email} id="email" name="email" type="email" autoComplete="username" defaultValue={result?.email} required autoFocus className="mt-2 h-13 w-full rounded-xl border border-ink/25 px-4 text-lg" />
         <label htmlFor="password" className="mt-5 block text-base font-medium">Password</label>
-        <input id="password" name="password" type="password" autoComplete="current-password" required className="mt-2 h-13 w-full rounded-xl border border-ink/25 px-4 text-lg" />
+        <PasswordInput id="password" name="password" autoComplete="current-password" required className="mt-2 h-13 w-full rounded-xl border border-ink/25 px-4 text-lg" />
         {result?.error && <p role="alert" className="mt-4 rounded-xl bg-coral/15 p-3.5 text-base text-[#8a2a20]">{result.error}</p>}
         <button disabled={pending} className="mt-6 h-13 w-full rounded-full bg-navy text-lg text-white transition-colors hover:bg-blue disabled:opacity-60">
           {pending ? "Signing in…" : "Sign In"}

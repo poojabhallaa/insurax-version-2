@@ -77,6 +77,7 @@ function doPost(e) {
   if (!expected || expected.length < 32 || !sameText_(String(p.key || ''), expected)) {
     return json_({ error: 'unauthorized' });
   }
+  if (p.action === 'delete') return deletePolicy_(String(p.file_id || ''));
 
   const policyNo = String(p.policy_no || '').trim().toUpperCase();
   const title = String(p.title || '').replace(/[\\/:*?"<>|\u0000-\u001f]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 120);
@@ -140,15 +141,54 @@ function doPost(e) {
 }
 
 /**
+ * Delete: POST {key, action: "delete", file_id}. Only a file listed in the Index can be deleted,
+ * so no other Drive file can be touched. The PDF goes to the bin (Google keeps it for 30 days)
+ * and its row is removed from the Index. Returns {ok: true} or {"error": "..."}.
+ */
+function deletePolicy_(fileId) {
+  if (!/^[A-Za-z0-9_-]{10,100}$/.test(fileId)) return json_({ error: 'bad id' });
+  const lock = LockService.getScriptLock();
+  if (!lock.tryLock(30000)) return json_({ error: 'busy' });
+  try {
+    const sheet = SpreadsheetApp.openById(SHEET_ID).getSheetByName(INDEX_TAB);
+    if (!sheet) return json_({ error: 'no index' });
+    const ids = sheet.getRange(1, 7, sheet.getLastRow(), 1).getValues();
+    const rows = [];
+    for (let r = ids.length - 1; r >= 1; r--) if (String(ids[r][0]) === fileId) rows.push(r + 1);
+    if (!rows.length) return json_({ error: 'not found' });
+
+    try {
+      DriveApp.getFileById(fileId).setTrashed(true);
+    } catch (err) {
+      // Already gone from Drive: just tidy the index below.
+      console.error(err);
+    }
+    rows.forEach(function (row) { sheet.deleteRow(row); }); // bottom first, so row numbers stay right
+    return json_({ ok: true });
+  } catch (err) {
+    console.error(err);
+    const detail = String((err && err.message) || err).slice(0, 300);
+    return json_({ error: /permission|authori[sz]/i.test(detail) ? 'not-authorized' : 'delete failed', detail: detail });
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+/**
  * Run this once from the editor (choose authorizeUploads, click Run) after pasting new code.
  * Google then asks for the permissions uploads need: adding files to Drive and rows to the sheet.
  * Redeploying alone does not ask, and uploads fail with "not-authorized" until this is done.
  * It changes nothing.
  */
 function authorizeUploads() {
+  // If a permission was left unticked on Google's consent screen, this asks for it again.
+  ScriptApp.requireScopes(ScriptApp.AuthMode.FULL, [
+    'https://www.googleapis.com/auth/drive',
+    'https://www.googleapis.com/auth/spreadsheets',
+  ]);
   const folder = DriveApp.getFolderById(FOLDER_ID);
   const sheet = SpreadsheetApp.openById(SHEET_ID);
-  if (false) { folder.createFile('x', 'x'); folder.createFolder('x'); sheet.appendRow(['x']); } // Never runs; tells Google which permissions are needed.
+  if (false) { folder.createFile('x', 'x'); folder.createFolder('x'); sheet.appendRow(['x']); sheet.getSheets()[0].deleteRow(2); DriveApp.getFileById('x').setTrashed(true); } // Never runs; tells Google which permissions are needed.
   console.log('Uploads are authorized for "' + folder.getName() + '" and "' + sheet.getName() + '".');
 }
 

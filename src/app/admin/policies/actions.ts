@@ -2,8 +2,8 @@
 
 import { updateTag } from "next/cache";
 import { isAdmin } from "@/lib/auth";
-import { POLICY_TAG, searchInsidePolicies, uploadPolicy } from "@/lib/policies";
-import { cleanCategory, cleanTitle, normalizePolicyNo, policyFileName, POLICY_MAX_MB } from "@/lib/policy-match";
+import { deletePolicyFile, POLICY_TAG, searchInsidePolicies, uploadPolicy } from "@/lib/policies";
+import { cleanCategory, cleanTitle, isFileId, normalizePolicyNo, policyFileName, POLICY_MAX_MB } from "@/lib/policy-match";
 
 /** Searches inside the PDFs, for when no policy number or title matches. */
 export async function searchInside(q: string, category: string) {
@@ -54,4 +54,26 @@ export async function uploadPolicyDocument(_: UploadState, form: FormData): Prom
   updateTag(POLICY_TAG);
   const name = result.file_name || policyFileName(policy_no, title);
   return { done: `Uploaded as “${name}”${category ? ` in ${category}` : ""}.`, file_id: result.file_id };
+}
+
+const DELETE_ERRORS: Record<string, string> = {
+  "not found": "This policy is no longer in the list. Click “Refresh list”.",
+  "not-authorized": "Google Drive has not given the delete permission yet. See “Switching on uploads” in apps-script/README.md (run authorizeUploads).",
+  busy: "Another change is in progress. Please try again in a minute.",
+  unavailable: "Google Drive could not be reached. Please try again in a minute.",
+};
+
+/** Moves a policy PDF to the Google Drive bin (restorable for 30 days) and takes it off the list. */
+export async function deletePolicy(fileId: string): Promise<{ error?: string; done?: boolean }> {
+  if (!(await isAdmin())) return { error: "You have been signed out. Please sign in again." };
+  const id = String(fileId);
+  if (!isFileId(id)) return { error: "That policy could not be found." };
+  const result = await deletePolicyFile(id);
+  if (result.error) {
+    // Drive has no doPost delete yet (older script): its answer is an upload error.
+    if (result.error === "bad name") return { error: "Deleting is not switched on in Google Drive yet. See “Switching on uploads” in apps-script/README.md." };
+    return { error: DELETE_ERRORS[result.error] ?? "The policy could not be deleted. Please try again in a minute." };
+  }
+  updateTag(POLICY_TAG);
+  return { done: true };
 }

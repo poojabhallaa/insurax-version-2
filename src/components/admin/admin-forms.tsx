@@ -1,6 +1,7 @@
 "use client";
 
 import { useActionState, useState, useTransition } from "react";
+import { PasswordInput } from "./password-input";
 import { addAdmin, changeMyPassword, removeAdmin, setAdminPassword, type Result } from "@/app/admin/actions";
 
 const input = "mt-2 h-13 w-full rounded-xl border border-ink/25 bg-white px-4 text-lg";
@@ -16,7 +17,9 @@ function Field({ id, label, type = "password", autoComplete = "new-password", va
   return (
     <div className="min-w-0 flex-1 basis-60">
       <label htmlFor={id} className="text-base font-medium">{label}</label>
-      <input key={value} id={id} name={id.split("-")[0]} type={type} autoComplete={autoComplete} defaultValue={value} required className={input} />
+      {type === "password"
+        ? <PasswordInput key={value} id={id} name={id.split("-")[0]} autoComplete={autoComplete} defaultValue={value} required className={input} />
+        : <input key={value} id={id} name={id.split("-")[0]} type={type} autoComplete={autoComplete} defaultValue={value} required className={input} />}
     </div>
   );
 }

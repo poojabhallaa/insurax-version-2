@@ -1,9 +1,9 @@
 "use client";
 
-import { ExternalLink, FileText, X } from "lucide-react";
+import { ExternalLink, FileText, Trash2, X } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState, useTransition } from "react";
-import { refreshPolicies, searchInside } from "@/app/admin/policies/actions";
+import { deletePolicy, refreshPolicies, searchInside } from "@/app/admin/policies/actions";
 import { driveLinks, isFileId, matchesPolicy, type Policy } from "@/lib/policy-match";
 
 type Props = { all: Policy[]; error?: string; initial: { q: string; category: string; open: string } };
@@ -21,6 +21,10 @@ export function PolicyBrowser({ all, error, initial }: Props) {
   const [inside, setInside] = useState<{ q: string; category: string; results: Policy[]; error?: string } | null>(null);
   const [searching, startSearch] = useTransition();
   const [refreshing, startRefresh] = useTransition();
+  // Delete asks once more before doing anything; the result is shown above the list.
+  const [confirming, setConfirming] = useState("");
+  const [deleting, startDelete] = useTransition();
+  const [deleteNote, setDeleteNote] = useState<{ error?: string; done?: string } | null>(null);
 
   const term = q.trim();
   const categories = useMemo(() => [...new Set(all.map((p) => p.category).filter(Boolean))].sort(), [all]);
@@ -48,6 +52,18 @@ export function PolicyBrowser({ all, error, initial }: Props) {
     : null;
 
   const problem = error ?? fromInside?.error;
+
+  const remove = (p: { file_id: string; policy_no: string; title: string }) => {
+    startDelete(async () => {
+      const result = await deletePolicy(p.file_id);
+      setConfirming("");
+      if (result.error) return setDeleteNote({ error: result.error });
+      setDeleteNote({ done: `Deleted “${[p.policy_no, p.title].filter(Boolean).join(" · ")}”. It is in the Google Drive bin for 30 days if you need it back.` });
+      setOpen("");
+      setInside(null);
+      router.refresh();
+    });
+  };
 
   return (
     <>
@@ -91,15 +107,31 @@ export function PolicyBrowser({ all, error, initial }: Props) {
         </p>
       )}
 
+      {deleteNote?.error && <p role="alert" className="mt-6 rounded-xl bg-coral/15 p-3.5 text-base text-[#8a2a20]">{deleteNote.error}</p>}
+      {deleteNote?.done && <p role="status" className="mt-6 rounded-xl bg-teal/40 p-3.5 text-base">{deleteNote.done}</p>}
+
       {opened && (
         <div className="mt-6 overflow-hidden rounded-2xl border border-line bg-white">
           <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line px-5 py-3">
             <h2 className="text-lg font-medium">{[opened.policy_no, opened.title].filter(Boolean).join(" · ")}</h2>
-            <div className="flex items-center gap-5">
+            <div className="flex flex-wrap items-center gap-5">
+              {confirming === opened.file_id ? (
+                <span className="inline-flex items-center gap-4" role="group" aria-label="Confirm delete">
+                  <span>Delete this policy?</span>
+                  <button type="button" autoFocus disabled={deleting} onClick={() => remove(opened)} className="font-medium text-[#a8382c] underline underline-offset-4 disabled:opacity-60">
+                    {deleting ? "Deleting…" : "Yes, delete"}
+                  </button>
+                  <button type="button" disabled={deleting} onClick={() => setConfirming("")} className="underline underline-offset-4">Cancel</button>
+                </span>
+              ) : (
+                <button type="button" onClick={() => { setConfirming(opened.file_id); setDeleteNote(null); }} className="inline-flex items-center gap-1.5 text-[#a8382c] underline underline-offset-4">
+                  <Trash2 className="size-4" aria-hidden /> Delete
+                </button>
+              )}
               <a href={opened.view_url} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1.5 underline underline-offset-4">
                 Open in Google Drive <ExternalLink className="size-4" aria-hidden />
               </a>
-              <button type="button" onClick={() => setOpen("")} aria-label="Close preview" className="grid size-9 place-items-center rounded-full hover:bg-teal/40"><X className="size-5" aria-hidden /></button>
+              <button type="button" onClick={() => { setOpen(""); setConfirming(""); }} aria-label="Close preview" className="grid size-9 place-items-center rounded-full hover:bg-teal/40"><X className="size-5" aria-hidden /></button>
             </div>
           </div>
           <iframe key={opened.file_id} src={opened.preview_url} title={`Preview of ${opened.title}`} className="h-[80vh] w-full" referrerPolicy="no-referrer" allow="fullscreen" />

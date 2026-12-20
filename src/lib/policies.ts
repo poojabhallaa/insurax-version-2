@@ -103,3 +103,26 @@ export async function uploadPolicy({ policy_no, title, category, file }: PolicyU
     return { error: "unavailable" };
   }
 }
+
+/** Moves a policy PDF to the Drive bin (kept 30 days) and removes it from the index. */
+export async function deletePolicyFile(file_id: string): Promise<{ ok?: boolean; error?: string }> {
+  const { POLICY_API_URL, POLICY_API_KEY } = process.env;
+  if (!POLICY_API_URL || !POLICY_API_KEY) return { error: "not-configured" };
+  try {
+    const response = await fetch(POLICY_API_URL, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ key: POLICY_API_KEY, action: "delete", file_id }),
+      redirect: "follow",
+      cache: "no-store",
+      signal: AbortSignal.timeout(30_000),
+    });
+    const result = JSON.parse(await response.text()) as { ok?: boolean; error?: string; detail?: string };
+    if (result?.ok === true) return { ok: true };
+    console.error("Policies: delete refused.", result?.error, result?.detail ?? "");
+    return { error: typeof result?.error === "string" ? result.error : "delete failed" };
+  } catch (error) {
+    console.error("Policies: could not reach the delete API, or its answer was not JSON.", error);
+    return { error: "unavailable" };
+  }
+}

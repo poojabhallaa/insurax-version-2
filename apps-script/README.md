@@ -162,6 +162,9 @@ shared by link, and listed on the website straight away. A new category makes a 
 A policy number that already exists is refused: move the old file to the bin first.
 (Uploading needs the one-time step in **Switching on uploads** below.)
 
+**To delete a policy on the website:** open it on `/admin/policies`, click **Delete**, then **Yes, delete**.
+The PDF goes to the Google Drive bin (restorable there for 30 days) and leaves the list at once.
+
 **Or by hand in Google Drive:**
 
 1. **Rename the PDF** to `<POLICY_NO> - <Title>.pdf`, for example `POL-0042 - Leave Policy.pdf`.
@@ -225,6 +228,10 @@ or `{"error":"unauthorized"}` for a wrong key. An empty `q` lists every policy.
 returns `{file_id, file_name, category}` or `{"error": "..."}` (`unauthorized`, `bad name`, `bad file`, `duplicate`, `busy`, `upload failed`).
 The website (`uploadPolicyDocument` in `src/app/admin/policies/actions.ts`) checks the admin, the file and the name first.
 The script builds the standard name itself, saves the file, shares it by link and appends the row to the Index tab.
+
+**Delete API:** `POST <same URL>` with JSON `{key, action: "delete", file_id}` returns `{ok: true}` or `{"error": "..."}`
+(`not found`, `bad id`, `busy`, `delete failed`). Only files listed in the Index can be deleted; the PDF is moved to the bin
+and its Index row removed.
 
 **Secrets:**
 - `API_KEY` is in the API project's **Project Settings → Script Properties**.
