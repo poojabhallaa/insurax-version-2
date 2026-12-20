@@ -70,14 +70,13 @@ export async function listPolicies(): Promise<PolicySearch> {
 /** Searches the text inside the PDFs (Drive full-text search). Slow, so only used when the list has no match. */
 export const searchInsidePolicies = (q: string, category: string) => callApi(q, category);
 
-export type PolicyUpload = { policy_no: string; title: string; category: string; file: File };
 export type UploadResult = { file_id?: string; file_name?: string; error?: string; detail?: string };
 
 /**
  * Sends a PDF to the Apps Script, which saves it in Drive under the standard name
- * "<POLICY_NO> - <Title>.pdf" and adds it to the index. The name is checked before this is called.
+ * "<next policy number> - <file name>.pdf" and adds it to the index.
  */
-export async function uploadPolicy({ policy_no, title, category, file }: PolicyUpload): Promise<UploadResult> {
+export async function uploadPolicy(file: File): Promise<UploadResult> {
   const { POLICY_API_URL, POLICY_API_KEY } = process.env;
   if (!POLICY_API_URL || !POLICY_API_KEY) return { error: "not-configured" };
   try {
@@ -86,7 +85,7 @@ export async function uploadPolicy({ policy_no, title, category, file }: PolicyU
     const response = await fetch(POLICY_API_URL, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ key: POLICY_API_KEY, policy_no, title, category, data }),
+      body: JSON.stringify({ key: POLICY_API_KEY, file_name: file.name.slice(0, 200), data }),
       redirect: "follow",
       cache: "no-store",
       signal: AbortSignal.timeout(60_000),

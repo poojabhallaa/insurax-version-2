@@ -61,10 +61,12 @@ const MAX_UPLOAD_BYTES = 5 * 1024 * 1024;
 
 /**
  * Upload: POST <web app URL> with a JSON body
- *   {key, policy_no, title, category, data}     data = the PDF, base64 encoded
- * Saves it as "<POLICY_NO> - <Title>.pdf" whatever the original file was called, in the
- * Policies folder (or the category subfolder, made if missing), shares it by link and adds it
- * to the Index tab straight away. Returns {file_id, file_name, category} or {"error": "..."}.
+ *   {key, file_name, data}     file_name = the PDF's own name, data = the PDF, base64 encoded
+ * Nothing else is asked for. The file is saved in the Policies folder under the standard name
+ * "<POLICY_NO> - <Title>.pdf": the title is the file's own name, and the policy number is the next
+ * free POL-number (or the one already in the name, like "POL-0050 - Leave.pdf", if it is free).
+ * It is shared by link and added to the Index tab straight away, so it can be searched by its title.
+ * Returns {file_id, file_name} or {"error": "..."}.
  */
 function doPost(e) {
   let p;
@@ -79,13 +81,10 @@ function doPost(e) {
   }
   if (p.action === 'delete') return deletePolicy_(String(p.file_id || ''));
 
-  const policyNo = String(p.policy_no || '').trim().toUpperCase();
-  const title = String(p.title || '').replace(/[\\/:*?"<>|\u0000-\u001f]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 120);
-  const category = String(p.category || '').split('/')
-    .map(function (s) { return s.replace(/[\\:*?"<>|\u0000-\u001f]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 60); })
-    .filter(String).slice(0, 3).join('/');
-  const name = policyNo + ' - ' + title + '.pdf';
-  if (!title || !NAME_PATTERN.test(name)) return json_({ error: 'bad name' });
+  // The title comes from the file's own name; a policy number already in it is kept if free.
+  const base = String(p.file_name || '').replace(/\.pdf$/i, '').trim();
+  const named = /^([A-Za-z]{2,10}-\d{3,})\s*[-\u2013]\s*(.+)$/.exec(base);
+  const title = cleanTitle_(named ? named[2] : base.replace(/_+/g, ' ')) || 'Policy document';
 
   let bytes;
   try {
@@ -104,31 +103,24 @@ function doPost(e) {
   try {
     const sheet = SpreadsheetApp.openById(SHEET_ID).getSheetByName(INDEX_TAB);
     if (!sheet) return json_({ error: 'no index' });
-    if (readIndex_().some(function (row) { return row.policy_no.toUpperCase() === policyNo; })) {
-      return json_({ error: 'duplicate' });
-    }
+    const taken = {};
+    readIndex_().forEach(function (row) { taken[row.policy_no.toUpperCase()] = true; });
+    const wanted = named ? named[1].toUpperCase() : '';
+    const policyNo = wanted && !taken[wanted] ? wanted : nextPolicyNo_(taken);
+    const name = policyNo + ' - ' + title + '.pdf';
+    if (!NAME_PATTERN.test(name)) return json_({ error: 'bad name' });
 
-    let folder = DriveApp.getFolderById(FOLDER_ID);
-    if (category) category.split('/').forEach(function (part) {
-      const found = folder.getFoldersByName(part);
-      let next = null;
-      while (found.hasNext() && !next) {
-        const f = found.next();
-        if (!f.isTrashed()) next = f;
-      }
-      folder = next || folder.createFolder(part);
-    });
-
+    const folder = DriveApp.getFolderById(FOLDER_ID);
     file = folder.createFile(Utilities.newBlob(bytes, MimeType.PDF, name));
     file.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW);
 
     // Same columns as the sync script, so the next sync simply keeps this row.
     const tz = sheet.getParent().getSpreadsheetTimeZone();
     const now = Utilities.formatDate(new Date(), tz, 'yyyy-MM-dd HH:mm');
-    sheet.appendRow([policyNo, title, category, '', '', '', file.getId(), name, now]);
+    sheet.appendRow([policyNo, title, '', '', '', '', file.getId(), name, now]);
     CacheService.getScriptCache().remove('folderIds');
 
-    return json_({ file_id: file.getId(), file_name: name, category: category });
+    return json_({ file_id: file.getId(), file_name: name });
   } catch (err) {
     console.error(err);
     // Leave nothing half-done: a file that was saved but not indexed goes to the bin.
@@ -138,6 +130,23 @@ function doPost(e) {
   } finally {
     lock.releaseLock();
   }
+}
+
+/** A title that is safe in a file name: no slashes or other awkward characters, single spaces. */
+function cleanTitle_(text) {
+  return String(text).replace(/[\\/:*?"<>|\u0000-\u001f]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 120);
+}
+
+/** The next free POL-number after the highest one in use, e.g. POL-0043 after POL-0042. */
+function nextPolicyNo_(taken) {
+  let max = 0;
+  Object.keys(taken).forEach(function (no) {
+    const m = /^POL-(\d+)$/.exec(no);
+    if (m) max = Math.max(max, Number(m[1]));
+  });
+  let n = max + 1;
+  while (taken['POL-' + ('000' + n).slice(-Math.max(4, String(n).length))]) n++;
+  return 'POL-' + ('000' + n).slice(-Math.max(4, String(n).length));
 }
 
 /**

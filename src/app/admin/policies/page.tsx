@@ -20,7 +20,7 @@ export default async function Policies({ searchParams }: PageProps<"/admin/polic
       <h1 className="display text-[42px] leading-tight">Policies</h1>
       <p className="mt-2 text-lg text-ink/75">Type a policy number (for example POL-0042) or a word from the title. Results appear as you type.</p>
       <section className="mt-6">
-        <PolicyUpload categories={[...new Set(results.map((p) => p.category).filter(Boolean))].sort()} />
+        <PolicyUpload />
       </section>
       <section className="mt-8">
         <PolicyBrowser

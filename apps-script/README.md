@@ -156,10 +156,10 @@ You can close the Incognito window now.
 ## Adding a new policy (everyday use)
 
 **Easiest: upload it on the website.** On `/admin/policies`, click **Upload a policy**, choose the PDF
-(up to 4 MB), and type the policy number, title and, if you like, a category. Whatever the file is
-called, it is saved in Drive as `<POLICY_NO> - <Title>.pdf` (the form shows the name before you upload),
-shared by link, and listed on the website straight away. A new category makes a new subfolder.
-A policy number that already exists is refused: move the old file to the bin first.
+(up to 4 MB) and click **Upload to Google Drive**. Nothing else to fill in. It is saved in Drive as
+`<next policy number> - <file name>.pdf`, for example `Leave Policy.pdf` becomes `POL-0043 - Leave Policy.pdf`
+(a file already named like `POL-0050 - Travel.pdf` keeps its number if it is free). It is shared by link and
+listed on the website straight away, where it can be searched by its name.
 (Uploading needs the one-time step in **Switching on uploads** below.)
 
 **To delete a policy on the website:** open it on `/admin/policies`, click **Delete**, then **Yes, delete**.
@@ -224,10 +224,11 @@ or `{"error":"unauthorized"}` for a wrong key. An empty `q` lists every policy.
 - Matching: `q` is checked against policy_no and title, ignoring case, and also matches part of a word.
 - Fallback: if nothing matches, it runs a Drive full-text search over the Policies folder and all its subfolders.
 
-**Upload API:** `POST <same URL>` with JSON `{key, policy_no, title, category, data}` (`data` is the PDF in base64)
-returns `{file_id, file_name, category}` or `{"error": "..."}` (`unauthorized`, `bad name`, `bad file`, `duplicate`, `busy`, `upload failed`).
-The website (`uploadPolicyDocument` in `src/app/admin/policies/actions.ts`) checks the admin, the file and the name first.
-The script builds the standard name itself, saves the file, shares it by link and appends the row to the Index tab.
+**Upload API:** `POST <same URL>` with JSON `{key, file_name, data}` (`data` is the PDF in base64)
+returns `{file_id, file_name}` or `{"error": "..."}` (`unauthorized`, `bad file`, `busy`, `not-authorized`, `upload failed`).
+The website (`uploadPolicyDocument` in `src/app/admin/policies/actions.ts`) checks the admin and the file first.
+The script names the file `<POLICY_NO> - <Title>.pdf` (title from the file name, number from `nextPolicyNo_`), saves it in the
+Policies folder, shares it by link and appends the row to the Index tab, so the daily sync keeps it.
 
 **Delete API:** `POST <same URL>` with JSON `{key, action: "delete", file_id}` returns `{ok: true}` or `{"error": "..."}`
 (`not found`, `bad id`, `busy`, `delete failed`). Only files listed in the Index can be deleted; the PDF is moved to the bin
