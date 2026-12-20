@@ -25,6 +25,9 @@ const UPLOAD_ERRORS: Record<string, string> = {
   "bad name": "Please check the policy number and title.",
   "bad file": "That file does not look like a PDF.",
   busy: "Another upload is in progress. Please try again in a minute.",
+  "not-authorized": "Google Drive has not given the upload permission yet. See “Switching on uploads” in apps-script/README.md (run authorizeUploads).",
+  "no index": "The Policy Index sheet has no “Index” tab. Open it and click Policies → Sync now.",
+  unavailable: "Google Drive could not be reached. Please try again in a minute.",
   "not-deployed": "Uploading is not switched on in Google Drive yet. See “Switching on uploads” in apps-script/README.md.",
 };
 

@@ -71,7 +71,7 @@ export async function listPolicies(): Promise<PolicySearch> {
 export const searchInsidePolicies = (q: string, category: string) => callApi(q, category);
 
 export type PolicyUpload = { policy_no: string; title: string; category: string; file: File };
-export type UploadResult = { file_id?: string; file_name?: string; error?: string };
+export type UploadResult = { file_id?: string; file_name?: string; error?: string; detail?: string };
 
 /**
  * Sends a PDF to the Apps Script, which saves it in Drive under the standard name
@@ -96,10 +96,10 @@ export async function uploadPolicy({ policy_no, title, category, file }: PolicyU
     if (text.includes("doPost")) return { error: "not-deployed" };
     const result = JSON.parse(text) as UploadResult;
     if (typeof result?.file_id === "string" && isFileId(result.file_id)) return { file_id: result.file_id, file_name: String(result.file_name ?? "") };
-    console.error("Policies: upload refused.", result?.error);
+    console.error("Policies: upload refused.", result?.error, result?.detail ?? "");
     return { error: typeof result?.error === "string" ? result.error : "upload failed" };
   } catch (error) {
-    console.error("Policies: could not reach the upload API.", error);
+    console.error("Policies: could not reach the upload API, or its answer was not JSON.", error);
     return { error: "unavailable" };
   }
 }

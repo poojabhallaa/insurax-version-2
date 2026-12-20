@@ -99,6 +99,7 @@ function doPost(e) {
 
   const lock = LockService.getScriptLock();
   if (!lock.tryLock(30000)) return json_({ error: 'busy' });
+  let file = null;
   try {
     const sheet = SpreadsheetApp.openById(SHEET_ID).getSheetByName(INDEX_TAB);
     if (!sheet) return json_({ error: 'no index' });
@@ -117,7 +118,7 @@ function doPost(e) {
       folder = next || folder.createFolder(part);
     });
 
-    const file = folder.createFile(Utilities.newBlob(bytes, MimeType.PDF, name));
+    file = folder.createFile(Utilities.newBlob(bytes, MimeType.PDF, name));
     file.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW);
 
     // Same columns as the sync script, so the next sync simply keeps this row.
@@ -129,10 +130,26 @@ function doPost(e) {
     return json_({ file_id: file.getId(), file_name: name, category: category });
   } catch (err) {
     console.error(err);
-    return json_({ error: 'upload failed' });
+    // Leave nothing half-done: a file that was saved but not indexed goes to the bin.
+    if (file) try { file.setTrashed(true); } catch (e2) { console.error(e2); }
+    const detail = String((err && err.message) || err).slice(0, 300);
+    return json_({ error: /permission|authori[sz]/i.test(detail) ? 'not-authorized' : 'upload failed', detail: detail });
   } finally {
     lock.releaseLock();
   }
+}
+
+/**
+ * Run this once from the editor (choose authorizeUploads, click Run) after pasting new code.
+ * Google then asks for the permissions uploads need: adding files to Drive and rows to the sheet.
+ * Redeploying alone does not ask, and uploads fail with "not-authorized" until this is done.
+ * It changes nothing.
+ */
+function authorizeUploads() {
+  const folder = DriveApp.getFolderById(FOLDER_ID);
+  const sheet = SpreadsheetApp.openById(SHEET_ID);
+  if (false) { folder.createFile('x', 'x'); folder.createFolder('x'); sheet.appendRow(['x']); } // Never runs; tells Google which permissions are needed.
+  console.log('Uploads are authorized for "' + folder.getName() + '" and "' + sheet.getName() + '".');
 }
 
 /** Rows of the Index tab as objects. */

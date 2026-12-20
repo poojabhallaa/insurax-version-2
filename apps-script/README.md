@@ -191,11 +191,14 @@ Uploads from the website use the `doPost` part of the search API script, so the 
    https://script.google.com and open **Policy Search API**.
 2. Copy `apps-script/policy-search-api/Code.gs` from this project (`pbcopy < "apps-script/policy-search-api/Code.gs"`),
    then in the editor press **⌘ + A**, **Delete**, **⌘ + V**, **⌘ + S**.
-3. Click **Deploy → Manage deployments → Edit (pencil) → Version: New version → Deploy**. The URL stays the same.
-   If Google asks for permission again, approve it as in Part 1, step 7.
-4. **Check:** on `/admin/policies`, upload a test PDF. It appears in the list and in the Drive folder with the standard name.
+3. **Give the upload permission:** in the function dropdown choose **authorizeUploads** and click **Run**.
+   Approve it as in Part 1, step 7 (Review permissions → your account → Advanced → Go to Policy Search API (unsafe) → Allow).
+   The log ends with "Uploads are authorized". This is needed because redeploying does not ask for new permissions.
+4. Click **Deploy → Manage deployments → Edit (pencil) → Version: New version → Deploy**. The URL stays the same.
+5. **Check:** on `/admin/policies`, upload a test PDF. It appears in the list and in the Drive folder with the standard name.
 
-If the website says "Uploading is not switched on in Google Drive yet", step 3 hasn't been done.
+If the website says "Uploading is not switched on in Google Drive yet", step 4 hasn't been done.
+If it says Google Drive "has not given the upload permission yet", do step 3.
 
 ---
 
