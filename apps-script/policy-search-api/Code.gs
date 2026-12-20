@@ -55,6 +55,86 @@ function doGet(e) {
   }
 }
 
+// The standard file name, same as in the sync script: "POL-0042 - Leave Policy.pdf".
+const NAME_PATTERN = /^([A-Z]{2,10}-\d{3,})\s-\s(\S.*?)\s*\.pdf$/i;
+const MAX_UPLOAD_BYTES = 5 * 1024 * 1024;
+
+/**
+ * Upload: POST <web app URL> with a JSON body
+ *   {key, policy_no, title, category, data}     data = the PDF, base64 encoded
+ * Saves it as "<POLICY_NO> - <Title>.pdf" whatever the original file was called, in the
+ * Policies folder (or the category subfolder, made if missing), shares it by link and adds it
+ * to the Index tab straight away. Returns {file_id, file_name, category} or {"error": "..."}.
+ */
+function doPost(e) {
+  let p;
+  try {
+    p = JSON.parse((e && e.postData && e.postData.contents) || '{}');
+  } catch (err) {
+    return json_({ error: 'bad request' });
+  }
+  const expected = PropertiesService.getScriptProperties().getProperty('API_KEY');
+  if (!expected || expected.length < 32 || !sameText_(String(p.key || ''), expected)) {
+    return json_({ error: 'unauthorized' });
+  }
+
+  const policyNo = String(p.policy_no || '').trim().toUpperCase();
+  const title = String(p.title || '').replace(/[\\/:*?"<>|\u0000-\u001f]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 120);
+  const category = String(p.category || '').split('/')
+    .map(function (s) { return s.replace(/[\\:*?"<>|\u0000-\u001f]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 60); })
+    .filter(String).slice(0, 3).join('/');
+  const name = policyNo + ' - ' + title + '.pdf';
+  if (!title || !NAME_PATTERN.test(name)) return json_({ error: 'bad name' });
+
+  let bytes;
+  try {
+    bytes = Utilities.base64Decode(String(p.data || ''));
+  } catch (err) {
+    return json_({ error: 'bad file' });
+  }
+  // A PDF starts with "%PDF-".
+  if (bytes.length < 5 || bytes.length > MAX_UPLOAD_BYTES || String.fromCharCode(bytes[0], bytes[1], bytes[2], bytes[3], bytes[4]) !== '%PDF-') {
+    return json_({ error: 'bad file' });
+  }
+
+  const lock = LockService.getScriptLock();
+  if (!lock.tryLock(30000)) return json_({ error: 'busy' });
+  try {
+    const sheet = SpreadsheetApp.openById(SHEET_ID).getSheetByName(INDEX_TAB);
+    if (!sheet) return json_({ error: 'no index' });
+    if (readIndex_().some(function (row) { return row.policy_no.toUpperCase() === policyNo; })) {
+      return json_({ error: 'duplicate' });
+    }
+
+    let folder = DriveApp.getFolderById(FOLDER_ID);
+    if (category) category.split('/').forEach(function (part) {
+      const found = folder.getFoldersByName(part);
+      let next = null;
+      while (found.hasNext() && !next) {
+        const f = found.next();
+        if (!f.isTrashed()) next = f;
+      }
+      folder = next || folder.createFolder(part);
+    });
+
+    const file = folder.createFile(Utilities.newBlob(bytes, MimeType.PDF, name));
+    file.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW);
+
+    // Same columns as the sync script, so the next sync simply keeps this row.
+    const tz = sheet.getParent().getSpreadsheetTimeZone();
+    const now = Utilities.formatDate(new Date(), tz, 'yyyy-MM-dd HH:mm');
+    sheet.appendRow([policyNo, title, category, '', '', '', file.getId(), name, now]);
+    CacheService.getScriptCache().remove('folderIds');
+
+    return json_({ file_id: file.getId(), file_name: name, category: category });
+  } catch (err) {
+    console.error(err);
+    return json_({ error: 'upload failed' });
+  } finally {
+    lock.releaseLock();
+  }
+}
+
 /** Rows of the Index tab as objects. */
 function readIndex_() {
   const sheet = SpreadsheetApp.openById(SHEET_ID).getSheetByName(INDEX_TAB);

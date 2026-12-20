@@ -35,7 +35,7 @@ Customer files are stored by quote: `quotes/Q-00012/vehicle-rc.pdf`, `quotes/Q-0
 ## Admin
 
 Sign in at `/admin` with an email and password. Tabs: **Quotes**, **Policies**
-(search the Google Drive policies), **My password**, and for the master account **Admins**, where it can
+(search the Google Drive policies, and upload new ones, which are renamed to `POL-0042 - Title.pdf`), **My password**, and for the master account **Admins**, where it can
 add people, set their passwords and remove them. Sessions last 12 hours; changing a
 password or removing someone signs them out everywhere.
 

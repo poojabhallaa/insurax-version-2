@@ -155,6 +155,15 @@ You can close the Incognito window now.
 
 ## Adding a new policy (everyday use)
 
+**Easiest: upload it on the website.** On `/admin/policies`, click **Upload a policy**, choose the PDF
+(up to 4 MB), and type the policy number, title and, if you like, a category. Whatever the file is
+called, it is saved in Drive as `<POLICY_NO> - <Title>.pdf` (the form shows the name before you upload),
+shared by link, and listed on the website straight away. A new category makes a new subfolder.
+A policy number that already exists is refused: move the old file to the bin first.
+(Uploading needs the one-time step in **Switching on uploads** below.)
+
+**Or by hand in Google Drive:**
+
 1. **Rename the PDF** to `<POLICY_NO> - <Title>.pdf`, for example `POL-0042 - Leave Policy.pdf`.
    - The policy number is letters, a dash, then at least 3 digits with leading zeros (`POL-0042`, not `POL-42`).
    - There's a space, a dash and a space between the number and the title.
@@ -173,6 +182,20 @@ overwritten on every sync.
 To **replace** a policy with a new version, upload the new PDF and move the old one to the bin
 (or use *Manage versions* in Drive, which keeps the same link). To **remove** a policy, move it to the bin
 and click **Sync now**.
+
+### Switching on uploads (one time, about 3 minutes)
+
+Uploads from the website use the `doPost` part of the search API script, so the new code must be published:
+
+1. In an Incognito window signed in to the **policy owner account** (see *Before you start*), open
+   https://script.google.com and open **Policy Search API**.
+2. Copy `apps-script/policy-search-api/Code.gs` from this project (`pbcopy < "apps-script/policy-search-api/Code.gs"`),
+   then in the editor press **⌘ + A**, **Delete**, **⌘ + V**, **⌘ + S**.
+3. Click **Deploy → Manage deployments → Edit (pencil) → Version: New version → Deploy**. The URL stays the same.
+   If Google asks for permission again, approve it as in Part 1, step 7.
+4. **Check:** on `/admin/policies`, upload a test PDF. It appears in the list and in the Drive folder with the standard name.
+
+If the website says "Uploading is not switched on in Google Drive yet", step 3 hasn't been done.
 
 ---
 
@@ -194,6 +217,11 @@ returns `[{policy_no, title, category, effective_date, file_id, view_url, previe
 or `{"error":"unauthorized"}` for a wrong key. An empty `q` lists every policy.
 - Matching: `q` is checked against policy_no and title, ignoring case, and also matches part of a word.
 - Fallback: if nothing matches, it runs a Drive full-text search over the Policies folder and all its subfolders.
+
+**Upload API:** `POST <same URL>` with JSON `{key, policy_no, title, category, data}` (`data` is the PDF in base64)
+returns `{file_id, file_name, category}` or `{"error": "..."}` (`unauthorized`, `bad name`, `bad file`, `duplicate`, `busy`, `upload failed`).
+The website (`uploadPolicyDocument` in `src/app/admin/policies/actions.ts`) checks the admin, the file and the name first.
+The script builds the standard name itself, saves the file, shares it by link and appends the row to the Index tab.
 
 **Secrets:**
 - `API_KEY` is in the API project's **Project Settings → Script Properties**.

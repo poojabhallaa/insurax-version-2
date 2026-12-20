@@ -69,3 +69,37 @@ export async function listPolicies(): Promise<PolicySearch> {
 
 /** Searches the text inside the PDFs (Drive full-text search). Slow, so only used when the list has no match. */
 export const searchInsidePolicies = (q: string, category: string) => callApi(q, category);
+
+export type PolicyUpload = { policy_no: string; title: string; category: string; file: File };
+export type UploadResult = { file_id?: string; file_name?: string; error?: string };
+
+/**
+ * Sends a PDF to the Apps Script, which saves it in Drive under the standard name
+ * "<POLICY_NO> - <Title>.pdf" and adds it to the index. The name is checked before this is called.
+ */
+export async function uploadPolicy({ policy_no, title, category, file }: PolicyUpload): Promise<UploadResult> {
+  const { POLICY_API_URL, POLICY_API_KEY } = process.env;
+  if (!POLICY_API_URL || !POLICY_API_KEY) return { error: "not-configured" };
+  try {
+    const data = Buffer.from(await file.arrayBuffer()).toString("base64");
+    // Apps Script answers a POST with a redirect; fetch follows it with a GET, which returns the result.
+    const response = await fetch(POLICY_API_URL, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ key: POLICY_API_KEY, policy_no, title, category, data }),
+      redirect: "follow",
+      cache: "no-store",
+      signal: AbortSignal.timeout(60_000),
+    });
+    const text = await response.text();
+    // The deployed script is older than this code and has no doPost: Google answers with an HTML page.
+    if (text.includes("doPost")) return { error: "not-deployed" };
+    const result = JSON.parse(text) as UploadResult;
+    if (typeof result?.file_id === "string" && isFileId(result.file_id)) return { file_id: result.file_id, file_name: String(result.file_name ?? "") };
+    console.error("Policies: upload refused.", result?.error);
+    return { error: typeof result?.error === "string" ? result.error : "upload failed" };
+  } catch (error) {
+    console.error("Policies: could not reach the upload API.", error);
+    return { error: "unavailable" };
+  }
+}
